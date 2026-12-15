@@ -1,0 +1,24 @@
+; Godot 4 project file.
+
+config_version=5
+
+[application]
+
+config/name="Project Rune (working title)"
+run/main_scene="res://main.tscn"
+
+[autoload]
+
+Network="*res://network.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
