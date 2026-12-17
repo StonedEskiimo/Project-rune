@@ -147,6 +147,15 @@ func _build_menu() -> void:
 
 	_load_settings()
 
+	# Which version is this? (the web build writes build_info.txt when it's built)
+	if FileAccess.file_exists("res://build_info.txt"):
+		var stamp := Label.new()
+		stamp.text = FileAccess.get_file_as_string("res://build_info.txt").strip_edges()
+		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		stamp.add_theme_font_size_override("font_size", 12)
+		stamp.modulate = Color(1, 1, 1, 0.55)
+		box.add_child(stamp)
+
 
 func _pick_skin(index: int) -> void:
 	if not _skin_buttons.has(index):

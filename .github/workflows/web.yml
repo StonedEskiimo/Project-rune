@@ -47,8 +47,12 @@ jobs:
       - name: Export the web version
         run: |
           mkdir -p build/web
+          # Build stamp shown on the login screen, so you can tell which version you have
+          echo "Build $(TZ=America/Chicago date +'%b %d %I:%M %p') · $(git rev-parse --short HEAD)" > build_info.txt
           ./godot --headless --import || ./godot --headless --editor --quit || true
           ./godot --headless --export-release "Web" build/web/index.html
+          # Replace Godot's offline cache with one that always loads the newest version
+          cp tools/web/service_worker.js build/web/index.service.worker.js
           ls -la build/web
           test -f build/web/index.pck
 
