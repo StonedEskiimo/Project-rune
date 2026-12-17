@@ -13,8 +13,10 @@ extends Node2D
 ##   - Your own character is moved instantly on your screen (see world.gd) and
 ##     only nudged if the server disagrees, so there's no input delay.
 
-const STEP_BOB := 1.6            # how far (world units) the body rises between footfalls
-const ANIM_STRIDE := 21.0        # world units walked per animation frame (about 6-7 steps a second)
+const STEP_BOB := 2.2            # how far (world units) the body rises between footfalls
+const STEP_SWAY := 0.03          # body tilt (radians) toward the stepping foot, about 2 degrees
+const STEP_SHIFT := 0.7          # small side-to-side weight shift (world units)
+const ANIM_STRIDE := 25.0        # world units walked per animation frame (about 5-6 steps a second)
 const TURN_STEP := 0.04          # seconds per 45 degree step when turning
 const MOVE_THRESHOLD := 15.0     # speed (units/sec) that counts as walking
 
@@ -256,12 +258,17 @@ func _process(delta: float) -> void:
 	row = mini(row, _rows - 1)
 	# A small bounce on every footfall makes the steps read clearly, even
 	# when the legs only move a little in the art (walking toward/away from you).
+	# and the body rocks gently from foot to foot (one rock per two steps).
 	var bob := 0.0
+	var sway := 0.0
 	if walking:
 		bob = -absf(sin(_walked / ANIM_STRIDE * PI)) * STEP_BOB
+		sway = sin(_walked / (ANIM_STRIDE * 2.0) * PI)
 	for s in _layers:
 		s.frame = row * _cols + col
 		s.position.y = -float(_def.lift) + bob
+		s.position.x = sway * STEP_SHIFT
+		s.rotation = sway * STEP_SWAY
 
 
 func _draw() -> void:
