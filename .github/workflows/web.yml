@@ -1,0 +1,67 @@
+# Builds the web version of the game on every push and puts it on GitHub Pages,
+# so you can play it in Safari on your iPhone (and add it to your Home Screen).
+#
+# One-time setup: repo Settings -> Pages -> Source: "GitHub Actions".
+# The game then lives at https://<your-github-name>.github.io/<repo-name>/
+name: Web build
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick the Godot version this project was saved with
+        id: ver
+        run: |
+          v=$(grep -oP 'config/features=PackedStringArray\("\K[0-9]+\.[0-9]+' project.godot || true)
+          if [ -z "$v" ]; then v="4.5"; fi
+          echo "Using Godot $v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Download Godot and the export templates
+        run: |
+          V="${{ steps.ver.outputs.version }}"
+          base="https://github.com/godotengine/godot/releases/download/${V}-stable"
+          curl -fsSL -o godot.zip "$base/Godot_v${V}-stable_linux.x86_64.zip"
+          curl -fsSL -o templates.tpz "$base/Godot_v${V}-stable_export_templates.tpz"
+          unzip -q godot.zip && mv "Godot_v${V}-stable_linux.x86_64" godot
+          mkdir -p "$HOME/.local/share/godot/export_templates/${V}.stable"
+          unzip -q templates.tpz
+          mv templates/* "$HOME/.local/share/godot/export_templates/${V}.stable/"
+
+      - name: Export the web version
+        run: |
+          mkdir -p build/web
+          ./godot --headless --import || ./godot --headless --editor --quit || true
+          ./godot --headless --export-release "Web" build/web/index.html
+          ls -la build/web
+          test -f build/web/index.pck
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

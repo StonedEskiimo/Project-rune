@@ -1,18 +1,31 @@
 extends Node
-## Entry point. Shows the join menu, or starts a dedicated server
+
+## Entry point. Shows the login screen, or starts a dedicated server
 ## when the game is launched headless (no window).
 
 const WorldScript := preload("res://world.gd")
+const PlayerScript := preload("res://player.gd")
+const TouchControlsScript := preload("res://touch_controls.gd")
+const CLIENT_SETTINGS := "user://client_settings.cfg"   # remembers your name and server (never your password)
 
 var _menu: Control
 var _world: Node2D
 var _name_edit: LineEdit
+var _password_edit: LineEdit
+var _new_account: CheckBox
+var _touch_box: CheckBox
 var _ip_edit: LineEdit
 var _status: Label
+const Skins := preload("res://skins.gd")
+var _skin := Skins.DEFAULT
+var _skin_buttons := {}          # skin id -> its button
+var _skin_box: Control
 
 
 func _ready() -> void:
 	Network.connection_succeeded.connect(_on_connected)
+	Network.login_succeeded.connect(_on_logged_in)
+	Network.login_failed.connect(_on_failed)
 	Network.connection_failed.connect(_on_failed)
 	Network.disconnected.connect(_on_disconnected)
 
@@ -44,9 +57,52 @@ func _build_menu() -> void:
 	box.add_child(title)
 
 	_name_edit = LineEdit.new()
-	_name_edit.placeholder_text = "Your name"
+	_name_edit.placeholder_text = "Account name"
 	_name_edit.max_length = Network.MAX_NAME
 	box.add_child(_name_edit)
+
+	_password_edit = LineEdit.new()
+	_password_edit.placeholder_text = "Password"
+	_password_edit.secret = true
+	_password_edit.max_length = Network.MAX_PASSWORD
+	_password_edit.text_submitted.connect(func(_t): _on_join_pressed())
+	box.add_child(_password_edit)
+
+	_new_account = CheckBox.new()
+	_new_account.text = "Create a new account"
+	box.add_child(_new_account)
+
+	_touch_box = CheckBox.new()
+	_touch_box.text = "Touch controls (phone or streaming)"
+	_touch_box.button_pressed = TouchControlsScript.wanted()
+	box.add_child(_touch_box)
+
+	# Starting character (only when making a new account; change it any time
+	# in game from your stats page)
+	var skin_col := VBoxContainer.new()
+	_skin_box = skin_col
+	box.add_child(skin_col)
+	var skin_title := Label.new()
+	skin_title.text = "Starting character (you can change it in game)"
+	skin_col.add_child(skin_title)
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	skin_col.add_child(grid)
+	for i in Skins.offered():
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(44, 56)
+		b.icon = Skins.icon(i)
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.tooltip_text = Skins.LIST[i].name + ("  (exclusive)" if Network.SKIN_OWNERS.has(i) else "")
+		b.pressed.connect(_pick_skin.bind(i))
+		grid.add_child(b)
+		_skin_buttons[i] = b
+	_pick_skin(Skins.DEFAULT)
+	skin_col.visible = false
+	_new_account.toggled.connect(func(on): _skin_box.visible = on)
 
 	_ip_edit = LineEdit.new()
 	_ip_edit.text = "127.0.0.1"
@@ -55,11 +111,15 @@ func _build_menu() -> void:
 
 	var join_btn := Button.new()
 	join_btn.text = "Join server"
+	if OS.has_feature("web"):
+		# Browsers can't use this kind of connection yet; the web version plays solo.
+		join_btn.disabled = true
+		join_btn.text = "Join server (not in the web version yet)"
 	join_btn.pressed.connect(_on_join_pressed)
 	box.add_child(join_btn)
 
 	var host_btn := Button.new()
-	host_btn.text = "Host & play (for testing)"
+	host_btn.text = "Play solo" if OS.has_feature("web") else "Host & play (for testing)"
 	host_btn.pressed.connect(_on_host_pressed)
 	box.add_child(host_btn)
 
@@ -68,25 +128,60 @@ func _build_menu() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_status)
 
+	_load_settings()
 
-func _player_name() -> String:
-	var n := _name_edit.text.strip_edges()
-	return n if not n.is_empty() else "Player"
+
+func _pick_skin(index: int) -> void:
+	if not _skin_buttons.has(index):
+		index = Skins.DEFAULT
+	_skin = index
+	for i in _skin_buttons:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("2a2a2a")
+		style.set_corner_radius_all(4)
+		if i == index:
+			style.set_border_width_all(3)
+			style.border_color = Color.WHITE
+		for state in ["normal", "hover", "pressed", "focus"]:
+			_skin_buttons[i].add_theme_stylebox_override(state, style)
+
+
+## Basic checks before bothering the server. The server checks again anyway.
+func _form_ok() -> bool:
+	if _name_edit.text.strip_edges().is_empty() or _password_edit.text.is_empty():
+		_status.text = "Enter your account name and password."
+		return false
+	return true
 
 
 func _on_join_pressed() -> void:
-	var err := Network.join(_ip_edit.text.strip_edges(), _player_name())
+	if not _form_ok():
+		return
+	_save_settings()
+	var err := Network.join(_ip_edit.text.strip_edges(), _name_edit.text.strip_edges(),
+		_password_edit.text, _new_account.button_pressed, _skin)
 	_status.text = "Connecting..." if err == OK else "Couldn't start connecting (error %d)." % err
 
 
 func _on_host_pressed() -> void:
-	var err := Network.host_and_play(_player_name())
+	if not _form_ok():
+		return
+	_save_settings()
+	_status.text = ""
+	var err := Network.host_and_play(_name_edit.text.strip_edges(), _password_edit.text,
+		_new_account.button_pressed, _skin)
 	if err != OK:
 		_status.text = "Couldn't host. Is port %d already in use?" % Network.PORT
 
 
 func _on_connected() -> void:
+	_status.text = "Logging in..."
+
+
+func _on_logged_in() -> void:
 	_status.text = ""
+	_password_edit.clear()
+	_new_account.button_pressed = false
 	_menu.hide()
 	_world = WorldScript.new()
 	add_child(_world)
@@ -96,9 +191,28 @@ func _on_failed(reason: String) -> void:
 	_status.text = reason
 
 
+func _load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(CLIENT_SETTINGS) == OK:
+		_name_edit.text = cfg.get_value("login", "name", "")
+		_ip_edit.text = cfg.get_value("login", "server", "127.0.0.1")
+		_pick_skin(int(cfg.get_value("login", "skin", _skin)))
+		_touch_box.button_pressed = bool(cfg.get_value("controls", "touch", _touch_box.button_pressed))
+
+
+func _save_settings() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(CLIENT_SETTINGS)                   # keep other settings (like brightness)
+	cfg.set_value("login", "name", _name_edit.text.strip_edges())
+	cfg.set_value("login", "server", _ip_edit.text.strip_edges())
+	cfg.set_value("login", "skin", _skin)
+	cfg.set_value("controls", "touch", _touch_box.button_pressed)
+	cfg.save(CLIENT_SETTINGS)
+
+
 func _on_disconnected() -> void:
 	if _world:
 		_world.queue_free()
 		_world = null
+		_status.text = "Disconnected from server."
 	_menu.show()
-	_status.text = "Disconnected from server."
