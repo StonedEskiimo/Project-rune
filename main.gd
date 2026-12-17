@@ -17,6 +17,7 @@ var _touch_box: CheckBox
 var _ip_edit: LineEdit
 var _status: Label
 const Skins := preload("res://skins.gd")
+const WebInput := preload("res://web_input.gd")
 var _skin := Skins.DEFAULT
 var _skin_buttons := {}          # skin id -> its button
 var _skin_box: Control
@@ -67,6 +68,9 @@ func _build_menu() -> void:
 	_password_edit.max_length = Network.MAX_PASSWORD
 	_password_edit.text_submitted.connect(func(_t): _on_join_pressed())
 	box.add_child(_password_edit)
+	# On iPhone/Android browsers, tapping these opens the phone's own input box.
+	WebInput.hook(_name_edit, "Account name")
+	WebInput.hook(_password_edit, "Password")
 
 	_new_account = CheckBox.new()
 	_new_account.text = "Create a new account"

@@ -11,6 +11,7 @@ const Maps := preload("res://maps.gd")
 const TouchControlsScript := preload("res://touch_controls.gd")
 const Shops := preload("res://shops.gd")
 const Skins := preload("res://skins.gd")
+const WebInput := preload("res://web_input.gd")
 const PREVIEW_FPS := 7.0          # walk-in-place speed on the stats page
 const PREVIEW_TURN := 2.6         # seconds before the preview turns to a new direction
 const DIG_TIME := 0.6
@@ -738,6 +739,11 @@ func _on_touch_button(action: String) -> void:
 		"potion":
 			Network.request_use("potion_health" if _inventory.has("potion_health") or not _inventory.has("potion_mana") else "potion_mana")
 		"chat":
+			if WebInput.needed():            # phone browser: use the phone's own input box
+				var said = WebInput.ask("Say something")
+				if said != null and str(said).strip_edges() != "":
+					_on_chat_submitted(str(said))
+				return
 			_chat_input.visible = true
 			_chat_input.grab_focus()
 			DisplayServer.virtual_keyboard_show(_chat_input.text)
