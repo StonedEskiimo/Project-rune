@@ -13,7 +13,7 @@ extends Node2D
 ##   - Your own character is moved instantly on your screen (see world.gd) and
 ##     only nudged if the server disagrees, so there's no input delay.
 
-const ANIM_STRIDE := 12.0        # world units walked per animation frame
+const ANIM_STRIDE := 21.0        # world units walked per animation frame (about 6-7 steps a second)
 const TURN_STEP := 0.04          # seconds per 45 degree step when turning
 const MOVE_THRESHOLD := 15.0     # speed (units/sec) that counts as walking
 
@@ -48,6 +48,7 @@ var _layers: Array[Sprite2D] = []
 var _def: Dictionary
 var _rows := 4
 var _cols := 4
+var _idle_cols := []              # per direction: the walk frame that looks most like standing
 var _facing := 0
 var _wanted := 0
 var _turn_time := 0.0
@@ -126,6 +127,38 @@ func _build_layers() -> void:
 		s.hframes = _cols
 		s.vframes = _rows
 		move_child(s, 0)                 # keep the name label and bubble on top
+	_idle_cols = _find_idle_frames(tex)
+
+
+## For each direction, pick the frame with the narrowest legs (feet together),
+## so a character who stops stands still instead of freezing mid-stride.
+func _find_idle_frames(tex: Texture2D) -> Array:
+	var result := []
+	var img := tex.get_image()
+	if img == null:
+		return result
+	if img.is_compressed():
+		img.decompress()
+	var fw: int = _def.frame.x
+	var fh: int = _def.frame.y
+	for r in _rows:
+		var best := 0
+		var best_w := 1 << 30
+		for c in _cols:
+			# width of the bottom third of the frame (where the legs are)
+			var x0 := fw
+			var x1 := -1
+			for y in range(r * fh + fh * 2 / 3, (r + 1) * fh, 2):
+				for x in range(c * fw, (c + 1) * fw):
+					if img.get_pixel(x, y).a > 0.5:
+						x0 = mini(x0, x - c * fw)
+						x1 = maxi(x1, x - c * fw)
+			var w := x1 - x0
+			if x1 >= 0 and w < best_w:
+				best_w = w
+				best = c
+		result.append(best)
+	return result
 
 
 ## Change character and name colour on the spot.
@@ -215,7 +248,9 @@ func _process(delta: float) -> void:
 		_walked += moved.length()
 	else:
 		_walked = 0.0
-	var col := int(_walked / ANIM_STRIDE) % _cols if walking else 0
+	var row_now: int = mini(_facing if _rows >= 8 else ROWS_FOR_4[_facing], _rows - 1)
+	var idle_col: int = _idle_cols[row_now] if row_now < _idle_cols.size() else 0
+	var col := (idle_col + 1 + int(_walked / ANIM_STRIDE)) % _cols if walking else idle_col
 	var row: int = _facing if _rows >= 8 else ROWS_FOR_4[_facing]
 	row = mini(row, _rows - 1)
 	for s in _layers:
