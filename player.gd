@@ -13,7 +13,7 @@ extends Node2D
 ##   - Your own character is moved instantly on your screen (see world.gd) and
 ##     only nudged if the server disagrees, so there's no input delay.
 
-const STEP_BOB := 2.2            # how far (world units) the body rises between footfalls
+const STEP_BOB := 3.0            # how far (world units) the body rises on the feet-together frames
 const STEP_SWAY := 0.03          # body tilt (radians) toward the stepping foot, about 2 degrees
 const STEP_SHIFT := 0.7          # small side-to-side weight shift (world units)
 const ANIM_STRIDE := 25.0        # world units walked per animation frame (about 5-6 steps a second)
@@ -58,6 +58,7 @@ var _turn_time := 0.0
 var _walked := 0.0
 var _last_pos := Vector2.ZERO
 var _speed := 0.0
+var _bob := 0.0
 var _name_label: Label
 var _bubble: Label
 var _bubble_timer: Timer
@@ -259,11 +260,16 @@ func _process(delta: float) -> void:
 	# A small bounce on every footfall makes the steps read clearly, even
 	# when the legs only move a little in the art (walking toward/away from you).
 	# and the body rocks gently from foot to foot (one rock per two steps).
-	var bob := 0.0
+	# The body is up on the feet-together frames and down when a foot lands,
+	# so the rise and fall lines up with the steps in the art.
 	var sway := 0.0
+	var bob_target := 0.0
 	if walking:
-		bob = -absf(sin(_walked / ANIM_STRIDE * PI)) * STEP_BOB
+		if posmod(col - idle_col, 2) == 0:
+			bob_target = -STEP_BOB
 		sway = sin(_walked / (ANIM_STRIDE * 2.0) * PI)
+	_bob = lerpf(_bob, bob_target, clampf(delta * 28.0, 0.0, 1.0))
+	var bob := _bob
 	for s in _layers:
 		s.frame = row * _cols + col
 		s.position.y = -float(_def.lift) + bob
