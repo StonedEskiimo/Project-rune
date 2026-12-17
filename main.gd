@@ -57,6 +57,19 @@ func _build_menu() -> void:
 	title.add_theme_font_size_override("font_size", 44)
 	box.add_child(title)
 
+	# Phone browser test build: one big button, no typing needed.
+	if OS.has_feature("web"):
+		var quick := Button.new()
+		quick.text = "Quick Play as %s" % QUICK_NAME
+		quick.custom_minimum_size = Vector2(0, 64)
+		quick.add_theme_font_size_override("font_size", 24)
+		quick.pressed.connect(_on_quick_play)
+		box.add_child(quick)
+		var or_label := Label.new()
+		or_label.text = "or log in below"
+		or_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(or_label)
+
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = "Account name"
 	_name_edit.max_length = Network.MAX_NAME
@@ -182,7 +195,33 @@ func _on_connected() -> void:
 	_status.text = "Logging in..."
 
 
+## Quick Play (web test build): logs in as QUICK_NAME with a password this
+## browser makes up and remembers, so there's nothing to type on a phone.
+## Accounts in the web version live only in this browser, so this is safe.
+const QUICK_NAME := "Koletti"
+var _quick_try := 0
+
+func _on_quick_play() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(CLIENT_SETTINGS)
+	var pw: String = cfg.get_value("quick", "password", "")
+	var made: bool = cfg.get_value("quick", "made", false)
+	if pw == "":
+		pw = Crypto.new().generate_random_bytes(12).hex_encode()
+		cfg.set_value("quick", "password", pw)
+		cfg.save(CLIENT_SETTINGS)
+	_quick_try = 1
+	_status.text = "Starting..."
+	Network.host_and_play(QUICK_NAME, pw, not made, Skins.DOCTOR, true)
+
+
 func _on_logged_in() -> void:
+	if _quick_try > 0:
+		var cfg := ConfigFile.new()
+		cfg.load(CLIENT_SETTINGS)
+		cfg.set_value("quick", "made", true)
+		cfg.save(CLIENT_SETTINGS)
+		_quick_try = 0
 	_status.text = ""
 	_password_edit.clear()
 	_new_account.button_pressed = false
@@ -192,7 +231,25 @@ func _on_logged_in() -> void:
 
 
 func _on_failed(reason: String) -> void:
+	# Quick Play: the account may already exist (or not) - try the other way once.
+	if _quick_try == 1:
+		_quick_try = 2
+		var cfg := ConfigFile.new()
+		cfg.load(CLIENT_SETTINGS)
+		var made: bool = cfg.get_value("quick", "made", false)
+		cfg.set_value("quick", "made", not made)
+		cfg.save(CLIENT_SETTINGS)
+		call_deferred("_on_quick_play_retry")
+		return
+	_quick_try = 0
 	_status.text = reason
+
+
+func _on_quick_play_retry() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(CLIENT_SETTINGS)
+	_quick_try = 2
+	Network.host_and_play(QUICK_NAME, cfg.get_value("quick", "password", ""), not cfg.get_value("quick", "made", false), Skins.DOCTOR, true)
 
 
 func _load_settings() -> void:
