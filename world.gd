@@ -20,6 +20,7 @@ const BURST_TIME := 0.35
 const HIT_TEXT_TIME := 0.9
 const NOTICE_TIME := 3.0
 const CAMERA_ZOOM := 2.0       # bigger = closer to your character
+const CAMERA_ZOOM_PHONE := 2.8 # phones: a bit closer, so characters are big enough to see them walk
 const TILES_TEX := preload("res://art/tiles.png")
 ## art/tiles.png holds one seamless 256px texture per ground type (8x8 tiles of 32px).
 ## Each cell uses the piece matching its position, so the texture flows across
@@ -347,8 +348,22 @@ func _load_chunk(c: Vector2i) -> void:
 		nodes.append(_add_sprite("res://art/buildings/%s.png" % b.image,
 			Vector2(b.rect.get_center().x, b.rect.end.y), false))
 	for d in chunk.get("decor", []):
-		nodes.append(_add_sprite("res://art/objects/%s.png" % d.type, d.pos,
+		nodes.append(_add_sprite("res://art/objects/%s.png" % _decor_picture(d.type, d.pos), d.pos,
 			Maps.OBJECTS.get(d.type, {}).get("flat", false)))
+
+
+## Some decor has a few pictures; each spot always picks the same one.
+const DECOR_VARIANTS := {
+	"flowers": ["flowers", "flowers_2", "flowers_3"],
+	"rubble": ["rubble", "rubble_2"],
+}
+
+func _decor_picture(type: String, pos: Vector2) -> String:
+	var options: Array = DECOR_VARIANTS.get(type, [])
+	if options.is_empty():
+		return type
+	var h := absi(int(pos.x) * 73856093 ^ int(pos.y) * 19349663)
+	return options[h % options.size()]
 
 
 ## The tile of a block's texture for this cell, so the texture flows across cells.
@@ -1399,9 +1414,10 @@ func _on_player_spawned(id: int, player_name: String, pos: Vector2, level: int, 
 
 func _setup_camera(me: Node2D) -> void:
 	var size := _map_size()
-	var view := get_viewport_rect().size / CAMERA_ZOOM   # how much of the world fits on screen
+	var z := CAMERA_ZOOM_PHONE if TouchControlsScript.wanted() else CAMERA_ZOOM
+	var view := get_viewport_rect().size / z   # how much of the world fits on screen
 	var cam := Camera2D.new()
-	cam.zoom = Vector2(CAMERA_ZOOM, CAMERA_ZOOM)
+	cam.zoom = Vector2(z, z)
 	if size.x <= view.x and size.y <= view.y:
 		# Small room: hold the camera still, centered on the room.
 		cam.position = size / 2.0

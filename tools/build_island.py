@@ -143,6 +143,14 @@ def cells_ok(rect, allowed):
         return False
     return np.isin(ter[r0:r1 + 1, c0:c1 + 1], allowed).all()
 
+from PIL import Image as _Img
+_SIZES = {}
+def art_size(name):
+    """Width and height of a building picture, read from art/buildings/."""
+    if name not in _SIZES:
+        _SIZES[name] = _Img.open(f"/home/claude/project-rune/art/buildings/{name}.png").size
+    return _SIZES[name]
+
 def add_building(image, fx, fy, w, h, allowed=(T["grass"], T["sand"], T["dirt"], T["forest"]), force=False):
     rect = (fx - w / 2, fy - h, w, h)
     if not force and (not free(rect, 10) or not cells_ok(rect, list(allowed))):
@@ -166,9 +174,9 @@ def around(angle_deg, dist):
 key = {}
 K = 2.0                                       # everything outdoors is drawn and sized at 2x
 for name, img, ang, dist, w, h in [("Tavern", "grand_inn", -112.5, 1560, 592, 334),
-                                    ("Homestead", "homestead", -64, 1300, 520, 259),
-                                    ("Blacksmith", "blacksmith", -160, 1200, 440, 259),
-                                    ("Guildhall", "house_c", -22.5, 1100, 224, 127)]:
+                                    ("Homestead", "homestead", -64, 1300, *art_size("homestead")),
+                                    ("Blacksmith", "blacksmith", -160, 1200, *art_size("blacksmith")),
+                                    ("Guildhall", "house_c", -22.5, 1100, *art_size("guild_hall"))]:
     fx, fy = around(ang, dist)
     add_building(img, fx, fy, w, h, force=True)
     key[name] = (fx, fy)
@@ -178,7 +186,7 @@ for name in ("Tavern", "Homestead", "Blacksmith", "Guildhall"):
 market_spots = []
 for ang in (67.5, 112.5):
     fx, fy = around(ang, 900)
-    add_building("market", fx, fy, 320, 115, force=True)
+    add_building("market", fx, fy, *art_size("market"), force=True)
     market_spots.append((fx, fy))
 fountain = CENTER
 add("fountain", fountain[0], fountain[1] + 60, (-88, -80, 176, 88))
@@ -217,7 +225,8 @@ def city_house():
     """Mostly town houses in the city, with some cottages mixed in."""
     if rng.random() < 0.55:
         return TOWN[int(rng.integers(len(TOWN)))]
-    return (HOUSES[int(rng.integers(3))], 224, 127)
+    h_ = HOUSES[int(rng.integers(3))]
+    return (h_, *art_size(h_))
 # The Tailor and the Bakery: one each, facing the plaza
 for img, ang, w_, h_ in (("tailor", 157.5, 288, 233), ("bakery", 22.5, 307, 223)):
     fx, fy = around(ang, 1080)
@@ -257,7 +266,8 @@ vx, vy = 175 * CELL, 370 * CELL
 add("well", vx, vy + 100, (-36, -72, 72, 72))
 for k in range(22):
     a = rng.uniform(0, 2 * math.pi); dist = rng.uniform(360, 1400)
-    add_building(HOUSES[int(rng.integers(3))], vx + math.cos(a) * dist, vy + math.sin(a) * dist * 0.8, 224, 127)
+    h_ = HOUSES[int(rng.integers(3))]
+    add_building(h_, vx + math.cos(a) * dist, vy + math.sin(a) * dist * 0.8, *art_size(h_))
 
 # Harbor: warehouses, houses, crates, a ship at the end of the long pier
 hx, hy = 1010 * CELL, 545 * CELL
@@ -307,7 +317,8 @@ for r in range(200, 1600, 60):
 print("harbor inn at", harbor_inn_b)
 for k in range(14):
     a = rng.uniform(0, 2 * math.pi); dist = rng.uniform(220, 1000)
-    add_building(HOUSES[int(rng.integers(3))], hx + math.cos(a) * dist, hy + math.sin(a) * dist * 0.6, 224, 127,
+    h_ = HOUSES[int(rng.integers(3))]
+    add_building(h_, hx + math.cos(a) * dist, hy + math.sin(a) * dist * 0.6, *art_size(h_),
                  allowed=(T["grass"], T["dirt"], T["forest"]))
 add("ship", 1052 * CELL, 640 * CELL)
 for k in range(16):
@@ -350,10 +361,11 @@ SPECIAL_ART = {"guildhall": "guild_hall", "apothecary": "apothecary_shop", "stor
                "farmhouse": "farmhouse"}
 for rid, art in SPECIAL_ART.items():
     enter[rid][0] = art
+    enter[rid][3], enter[rid][4] = art_size(art)
 SIGNS = {"apothecary": "sign_potion", "store": "sign_store", "farmhouse": "sign_farm",
          "guildhall": "sign_guild", "blacksmith": "sign_smith"}
 LABELS = {"house": "Enter your house"}
-DOOR_DX = {"grand_inn": -76}                          # world units from the building's middle to its door
+DOOR_DX = {"grand_inn": -76, "apothecary_shop": 53, "homestead": 50}                          # world units from the building's middle to its door
 for rid, b in enter.items():
     _, fx, fy, w, h = b
     room = ROOMS[rid]
