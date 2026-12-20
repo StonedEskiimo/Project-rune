@@ -13,6 +13,9 @@ Usage:
   to use (numbered 0-5, left to right, top row first), always 6 per row.
   Add --feet to line frames up by the bottom instead of the head (for creatures
   that squash and stretch on the ground, like the slime).
+  After the frames, "*0.55" scales that picture (when it was drawn bigger than
+  the others) and a trailing "f" flips it left-right, e.g. side.png:0,1,2,3,4,5*0.55f
+  Add --pixel to shrink without blurring and keep the picture's own outline.
   Add --same-width when the pictures were drawn at different sizes: each row's
   first frame is scaled to the same width as the first row's.
 """
@@ -45,9 +48,40 @@ def cut_six(path):
     for b in keep:
         p = np.zeros(src[b].shape[:2] + (4,), np.uint8)
         p[..., :3] = src[b]
-        p[..., 3] = np.where(fg[b], 255, 0)
+        p[..., 3] = np.where(ndi.binary_fill_holes(fg[b] & (lab[b] == lab[b][fg[b]].max())) | fg[b], 255, 0)
         frames.append(p)
     return frames
+
+
+DARK_SHARE = 0.5
+
+
+def shrink_pixel(a, height, colors=64):
+    """Shrink pixel art without blurring: every new pixel takes the colour that
+    covers most of its patch of the picture. Thin dark outlines win a patch once
+    they cover a third of it, so the art keeps its own outline (none is added)."""
+    h, w = a.shape[:2]
+    k = height / h
+    W = max(1, round(w * k))
+    pal_img = Image.fromarray(a[..., :3]).quantize(colors, method=Image.MEDIANCUT)
+    idx = np.array(pal_img)
+    pal = np.array(pal_img.getpalette()[:colors * 3]).reshape(-1, 3)
+    dark = pal.sum(1) < 150
+    out = np.zeros((height + 2, W + 2, 4), np.uint8)
+    ys = np.linspace(0, h, height + 1).round().astype(int)
+    xs = np.linspace(0, w, W + 1).round().astype(int)
+    for j in range(height):
+        for i in range(W):
+            cell = idx[ys[j]:ys[j + 1], xs[i]:xs[i + 1]]
+            al = a[ys[j]:ys[j + 1], xs[i]:xs[i + 1], 3] > 0
+            if al.mean() < 0.45:
+                continue
+            c = np.bincount(cell[al], minlength=len(pal))
+            if c[dark].sum() >= al.sum() * DARK_SHARE:
+                c = np.where(dark, c, 0)
+            out[j + 1, i + 1, :3] = pal[c.argmax()]
+            out[j + 1, i + 1, 3] = 255
+    return out
 
 
 def head_anchor(a):
@@ -68,14 +102,25 @@ def feet_anchor(a):
     return ys.max(), (xs.min() + xs.max()) / 2
 
 
-def main(name, height, specs, feet=False, same_width=False):
+def main(name, height, specs, feet=False, same_width=False, pixel=False):
     rows = []
+    mults = []
     for spec in specs:
         path, picks = spec.rsplit(":", 1)
+        flip = picks.endswith("f")
+        picks = picks.rstrip("f")
+        mult = 1.0
+        if "*" in picks:
+            picks, m = picks.split("*")
+            mult = float(m)
         frames = cut_six(path)
-        rows.append([frames[int(i)] for i in picks.split(",")])
+        row = [frames[int(i)] for i in picks.split(",")]
+        if flip:
+            row = [a[:, ::-1].copy() for a in row]
+        rows.append(row)
+        mults.append(mult)
     first = rows[0][0]
-    scale = height / first.shape[0]
+    scale = height / (first.shape[0] * mults[0])
     small = []
     for row in rows:
         # pictures can be drawn at different sizes: match each row's first frame
@@ -87,10 +132,11 @@ def main(name, height, specs, feet=False, same_width=False):
             area = (row[0][..., 3] > 0).sum()
             k = scale * (area0 / area) ** 0.5
         else:
-            k = scale
+            k = scale * mults[len(small)]
         out = []
         for a in row:
-            s = shrink(a, max(1, round(a.shape[0] * k)), 96)
+            n = max(1, round(a.shape[0] * k))
+            s = shrink_pixel(a, n) if pixel else shrink(a, n, 96)
             out.append(s)
         small.append(out)
     # line every frame up by its head; work out a frame size that fits them all
@@ -116,4 +162,5 @@ def main(name, height, specs, feet=False, same_width=False):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    main(args[0], float(args[1]), args[2:], feet="--feet" in sys.argv, same_width="--same-width" in sys.argv)
+    main(args[0], float(args[1]), args[2:], feet="--feet" in sys.argv, same_width="--same-width" in sys.argv,
+         pixel="--pixel" in sys.argv)

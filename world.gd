@@ -1098,7 +1098,7 @@ func _fill_wardrobe() -> void:
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.focus_mode = Control.FOCUS_NONE
-		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if Skins.is_hd(id) else CanvasItem.TEXTURE_FILTER_NEAREST
 		var locked := not owned.has(id)
 		b.disabled = locked
 		b.tooltip_text = Skins.LIST[id].name + ("  (exclusive)" if locked else "")
@@ -1161,7 +1161,7 @@ func _make_preview(skin: int, box_size: Vector2) -> Control:
 	var entry: Dictionary = Skins.LIST[skin] if Skins.valid(skin) else Skins.LIST[Skins.DEFAULT]
 	var layers: Array = []
 	if entry.has("sheet"):
-		layers.append([load(entry.sheet), Color.WHITE, Skins.SHEET_FRAME])
+		layers.append([load(entry.sheet), Color.WHITE, Skins.frame_size(skin)])
 	else:
 		layers.append([PlayerScript.MAGE_ROBE_TEX, entry.mage, Vector2i(16, 24)])
 		layers.append([PlayerScript.MAGE_BASE_TEX, Color.WHITE, Vector2i(16, 24)])
@@ -1175,7 +1175,7 @@ func _make_preview(skin: int, box_size: Vector2) -> Control:
 		tr.modulate = l[1]
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if Skins.is_hd(skin) else CanvasItem.TEXTURE_FILTER_NEAREST
 		tr.position = Vector2(8, 4)
 		tr.size = box_size - Vector2(16, 22)
 		frame.add_child(tr)

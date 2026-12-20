@@ -48,7 +48,7 @@ signal disconnected
 
 const PORT := 7777
 const MAX_PLAYERS := 32
-const SPEED := 140.0                 # pixels per second
+const SPEED := 115.0                 # pixels per second (a bit above a wolf, so you can still get away)
 const SLOW_FACTOR := 0.5             # frost slows you to half speed
 const SYNC_RATE := 20.0              # state updates sent per second
 const VIEW_RANGE := 900.0            # only nearby players and monsters are sent to each player
@@ -1310,7 +1310,8 @@ func _update_monsters(delta: float, now: int) -> void:
 		var goal: Vector2 = m.pos
 		if target != 0:
 			var tp: Vector2 = _players[target].pos
-			var reach: float = float(def.size) + PLAYER_RADIUS + 4.0
+			# big sprites (like the wolf) stop further away so they don't stand on you
+			var reach: float = float(def.get("reach", float(def.size) + PLAYER_RADIUS + 4.0))
 			if m.pos.distance_to(tp) <= reach:
 				if now >= m.attack_ready:
 					m.attack_ready = now + Monsters.ATTACK_COOLDOWN_MS

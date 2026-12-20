@@ -14,9 +14,9 @@ extends Node2D
 ##     only nudged if the server disagrees, so there's no input delay.
 
 const STEP_BOB := 3.0            # how far (world units) the body rises on the feet-together frames
-const STEP_SWAY := 0.03          # body tilt (radians) toward the stepping foot, about 2 degrees
-const STEP_SHIFT := 0.7          # small side-to-side weight shift (world units)
-const ANIM_STRIDE := 25.0        # world units walked per animation frame (about 5-6 steps a second)
+const STEP_SWAY := 0.0           # body tilt toward the stepping foot (off: the art already shows the steps)
+const STEP_SHIFT := 0.0          # side-to-side weight shift (off)
+const ANIM_STRIDE := 17.0        # world units walked per animation frame (matched to the step length in the art)
 const TURN_STEP := 0.04          # seconds per 45 degree step when turning
 const MOVE_THRESHOLD := 15.0     # speed (units/sec) that counts as walking
 
@@ -30,7 +30,8 @@ const MAGE_ROBE_TEX := preload("res://art/player_robe.png")
 ##   frame: size of one frame in pixels.  scale: drawn size.  lift: how far
 ##   the sprite's center sits above the feet.  top: where the head ends.
 const MAGE := {"frame": Vector2i(16, 24), "scale": 1.25, "lift": 3.0, "top": -18.0}
-const SHEET := {"frame": Vector2i(34, 48), "scale": 1.0, "lift": 12.0, "top": -36.0}   # plague doctor and the new characters (pre-shrunk by tools/shrink_sheets.py)
+const SHEET := {"frame": Vector2i(34, 48), "scale": 1.0, "lift": 12.0, "top": -36.0}
+const SHEET_HD := {"frame": Vector2i(68, 96), "scale": 0.5, "lift": 12.0, "top": -36.0}   # double-size sheets, drawn smooth at half size   # plague doctor and the new characters (pre-shrunk by tools/shrink_sheets.py)
 
 # The 8 directions, in the order used everywhere: 0 down, 1 down-left, 2 left,
 # 3 up-left, 4 up, 5 up-right, 6 right, 7 down-right.
@@ -118,7 +119,7 @@ func _build_layers() -> void:
 	_layers.clear()
 	var entry: Dictionary = Skins.LIST[skin] if Skins.valid(skin) else Skins.LIST[Skins.DEFAULT]
 	if entry.has("sheet"):
-		_def = SHEET
+		_def = SHEET_HD if entry.get("hd", false) else SHEET
 		_add_layer(load(entry.sheet), Color.WHITE)
 	else:
 		_def = MAGE
@@ -186,7 +187,7 @@ func _add_layer(tex: Texture2D, tint: Color) -> void:
 	s.scale = Vector2(_def.scale, _def.scale)
 	s.position = Vector2(0, -float(_def.lift))
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if _def.scale < 1.0 else CanvasItem.TEXTURE_FILTER_NEAREST
-	# (all characters are pixel art drawn pixel for pixel, so keep them crisp)
+	# (normal sheets are drawn pixel for pixel and kept crisp; double-size ones are smoothed down)
 	add_child(s)
 	_layers.append(s)
 

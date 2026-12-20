@@ -1,6 +1,7 @@
 extends Node2D
 ## One monster on screen. Types with a "sheet" in monsters.gd use it
-## (rows: down, left, up, attack, and optionally a 5th row: attack facing left;
+## (rows: down, left, up, attack, and optionally a 5th row: attack facing left
+## and a 6th: attack facing away;
 ## 6 frames each; right = left flipped);
 ## the rest still use simple placeholder shapes.
 ## Like players, it only shows what the server reports.
@@ -22,6 +23,7 @@ var _face_right := false      # the left-facing row is mirrored when this is on
 var _attack_t := 0.0          # counts down while the attack animation plays
 var _last_pos := Vector2.ZERO
 var _base_y := 0.0            # the sprite's resting height
+var _bar_y := -29.0           # where the health bar sits (above the head)
 
 const ANIM_FPS := 7.0
 const ATTACK_TIME := 0.6
@@ -60,6 +62,7 @@ func _ready() -> void:
 			# drawn standing on the ground: the bottom of the frame sits on the shadow
 			var fh := float(_sprite.texture.get_height()) / float(_sprite.vframes)
 			_sprite.position = Vector2(0, 11.0 - fh / 2.0 / scale.y)
+			_bar_y = minf(-29.0, 11.0 - fh / scale.y - 2.0)
 		_base_y = _sprite.position.y
 		_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		if _def.get("floats", false):
@@ -108,6 +111,9 @@ func _process(delta: float) -> void:
 		if _row == 1 and _sprite.vframes > 4:      # a sideways attack, when there's art for one
 			_sprite.flip_h = _face_right
 			_sprite.frame = 4 * 6 + f
+		elif _row == 2 and _sprite.vframes > 5:    # biting while facing away
+			_sprite.flip_h = false
+			_sprite.frame = 5 * 6 + f
 		else:
 			_sprite.flip_h = false                 # the attack row faces the viewer
 			_sprite.frame = 3 * 6 + f
@@ -130,8 +136,8 @@ func _draw() -> void:
 			pts.append(Vector2(cos(a) * w, sin(a) * w * 0.32 + 11.0))
 		draw_colored_polygon(pts, Color(0, 0, 0, 0.28))
 		if hp_pct < 100:
-			draw_rect(Rect2(-14, -29, 28, 4), Color(0, 0, 0, 0.6))
-			draw_rect(Rect2(-14, -29, 28.0 * hp_pct / 100.0, 4), Color("e0433a"))
+			draw_rect(Rect2(-14, _bar_y, 28, 4), Color(0, 0, 0, 0.6))
+			draw_rect(Rect2(-14, _bar_y, 28.0 * hp_pct / 100.0, 4), Color("e0433a"))
 		return
 	var c: Color = _def.color
 	match type:

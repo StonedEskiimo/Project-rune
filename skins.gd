@@ -14,6 +14,7 @@ extends RefCounted
 ## Exclusive characters are set in network.gd (SKIN_OWNERS).
 
 const SHEET_FRAME := Vector2i(34, 48)
+const HD_FRAME := Vector2i(68, 96)     # double-size sheets ("hd": true), drawn at half size
 
 const LIST := [
 	# 0-7: the original little mages (kept so old accounts still load)
@@ -26,7 +27,7 @@ const LIST := [
 	{"name": "White Mage", "mage": Color("eeeeee"), "hidden": true},
 	{"name": "Ember Mage", "mage": Color("d2702b"), "hidden": true},
 	# 8: exclusive
-	{"name": "Plague Doctor", "sheet": "res://art/plague_doctor.png"},
+	{"name": "Plague Doctor", "sheet": "res://art/plague_doctor_hd.png", "hd": true},
 	# 9+: everyone
 	{"name": "Mystic", "sheet": "res://art/characters/mystic.png"},
 	{"name": "Ranger", "sheet": "res://art/characters/ranger.png"},
@@ -84,8 +85,19 @@ static func icon(id: int) -> Texture2D:
 		return load(MAGE_ROBE)
 	var t := AtlasTexture.new()
 	t.atlas = load(LIST[id].sheet)
-	t.region = Rect2(Vector2.ZERO, SHEET_FRAME)
+	t.region = Rect2(Vector2.ZERO, frame_size(id))
 	return t
+
+
+## Frame size of a skin's sheet (double for "hd" sheets).
+static func frame_size(id: int) -> Vector2i:
+	if valid(id) and LIST[id].get("hd", false):
+		return HD_FRAME
+	return SHEET_FRAME
+
+
+static func is_hd(id: int) -> bool:
+	return valid(id) and LIST[id].get("hd", false)
 
 
 static func name_color(i: int) -> Color:

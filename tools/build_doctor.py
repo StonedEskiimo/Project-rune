@@ -5,6 +5,10 @@ Source rows (AI order): down, down-right, right, up-right, up, up-left, left, do
 Game rows:              down, down-left, left, up-left, up, up-right, right, down-right
 
 Usage:  python tools/build_doctor.py source.png art/plague_doctor.png
+        python tools/build_doctor.py source.png art/plague_doctor_hd.png --hd
+--hd makes a double-size sheet (68x96 frames) straight from the picture; the game
+draws it at half size, so the character is the same size but keeps more detail.
+Mark the skin with "hd": true in skins.gd.
 """
 import sys
 import numpy as np
@@ -81,4 +85,6 @@ def main(src, out):
 
 
 if __name__ == "__main__":
+    if "--hd" in sys.argv:
+        OW, OH, FIG = 68, 96, 92
     main(sys.argv[1], sys.argv[2])
