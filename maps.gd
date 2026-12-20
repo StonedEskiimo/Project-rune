@@ -56,6 +56,8 @@ const OBJECTS := {
 	"haybale":    {"solid": Rect2(-20, -12, 40, 14)},
 	"fence_h":    {"solid": Rect2(-32, -6, 64, 8)},
 	"fence_v":    {"solid": Rect2(-6, -72, 12, 72)},
+	"fence_picket":   {"solid": Rect2(-32, -6, 64, 8)},     # picket fence round house yards
+	"fence_v_picket": {"solid": Rect2(-6, -72, 12, 72)},
 	"bench":      {"solid": Rect2(-24, -6, 48, 8)},
 	"table":      {"solid": Rect2(-26, -16, 52, 18)},
 	"cart":       {"solid": Rect2(-36, -16, 72, 18)},

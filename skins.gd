@@ -13,7 +13,7 @@ extends RefCounted
 ## "hidden" characters still work for accounts that have them but aren't offered.
 ## Exclusive characters are set in network.gd (SKIN_OWNERS).
 
-const SHEET_FRAME := Vector2i(56, 80)
+const SHEET_FRAME := Vector2i(34, 48)
 
 const LIST := [
 	# 0-7: the original little mages (kept so old accounts still load)

@@ -76,6 +76,9 @@ def main(args):
     amount = 0.4
     if "--match" in args:
         amount = float(args[args.index("--match") + 1])
+    colors = 32
+    if "--colors" in args:                   # more colours keeps small details (like a purple potion) in pixel art
+        colors = int(args[args.index("--colors") + 1])
     for a in args:
         if "=" not in a:
             continue
@@ -92,7 +95,7 @@ def main(args):
         old = np.array(Image.open(backup).convert("RGBA"))
         ys = np.nonzero(old[..., 3].any(1))[0]
         h = (want_h or int(ys.max() - ys.min() + 1)) - 2
-        new = shrink(cut_white(path), h)
+        new = shrink(cut_white(path), h, colors)
         new = tone_match(new, old, amount)
         # same canvas as the old picture: keep its soft shadow, line up the feet
         solid = old[..., 3] == 255

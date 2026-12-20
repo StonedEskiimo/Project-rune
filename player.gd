@@ -30,7 +30,7 @@ const MAGE_ROBE_TEX := preload("res://art/player_robe.png")
 ##   frame: size of one frame in pixels.  scale: drawn size.  lift: how far
 ##   the sprite's center sits above the feet.  top: where the head ends.
 const MAGE := {"frame": Vector2i(16, 24), "scale": 1.25, "lift": 3.0, "top": -18.0}
-const SHEET := {"frame": Vector2i(56, 80), "scale": 0.6, "lift": 12.0, "top": -36.0}   # plague doctor and the new characters
+const SHEET := {"frame": Vector2i(34, 48), "scale": 1.0, "lift": 12.0, "top": -36.0}   # plague doctor and the new characters (pre-shrunk by tools/shrink_sheets.py)
 
 # The 8 directions, in the order used everywhere: 0 down, 1 down-left, 2 left,
 # 3 up-left, 4 up, 5 up-right, 6 right, 7 down-right.
@@ -186,7 +186,7 @@ func _add_layer(tex: Texture2D, tint: Color) -> void:
 	s.scale = Vector2(_def.scale, _def.scale)
 	s.position = Vector2(0, -float(_def.lift))
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if _def.scale < 1.0 else CanvasItem.TEXTURE_FILTER_NEAREST
-	# (the mage is pixel art at 1.25x, the plague doctor is higher-detail art shown at 0.6x)
+	# (all characters are pixel art drawn pixel for pixel, so keep them crisp)
 	add_child(s)
 	_layers.append(s)
 

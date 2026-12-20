@@ -5,11 +5,13 @@ extends RefCounted
 
 const TYPES := {
 	"slime":  {"name": "Slime",       "hp": 30,  "damage": 6,  "speed": 55,  "aggro": 140,
-		"xp": 12, "size": 10, "loot_chance": 0.5, "color": Color(0.45, 0.85, 0.4)},
+		"xp": 12, "size": 10, "loot_chance": 0.5, "color": Color(0.45, 0.85, 0.4),
+		"sheet": "res://art/monsters/slime.png", "feet": true, "rows": 5},
 	"wolf":   {"name": "Gray Wolf",   "hp": 70,  "damage": 11, "speed": 105, "aggro": 200,
 		"xp": 35, "size": 12, "loot_chance": 0.6, "color": Color(0.58, 0.58, 0.62)},
 	"wraith": {"name": "Ruin Wraith", "hp": 130, "damage": 18, "speed": 80,  "aggro": 220,
-		"xp": 80, "size": 14, "loot_chance": 0.8, "color": Color(0.62, 0.52, 0.92)},
+		"xp": 80, "size": 14, "loot_chance": 0.8, "color": Color(0.62, 0.52, 0.92),
+		"sheet": "res://art/monsters/wraith.png", "floats": true},
 }
 
 const ATTACK_COOLDOWN_MS := 1200

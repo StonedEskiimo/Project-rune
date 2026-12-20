@@ -387,7 +387,7 @@ for _, fx, fy, w, h in buildings:
     bmask[int((fy - h) // CELL):int(fy // CELL), int((fx - w / 2) // CELL):int((fx + w / 2) // CELL) + 1] = True
 solid_ground = np.isin(ter, SOLID_T)
 PAVED_T = [T["cobble"], T["plaza"], T["dirt"], T["planks"]]
-YARD_OK = [T["grass"], T["forest"], T["sand"]]
+YARD_OK = [T["grass"], T["forest"]]          # sand stays sand round the beach shops
 PROP_OK = [T["grass"], T["forest"], T["sand"], T["yard"]]
 
 def door_path(fx, fy, width=1):
@@ -420,8 +420,9 @@ def door_path(fx, fy, width=1):
     node = prev[goal]
     while node is not None:
         r, c = node
-        ter[r, c] = T["dirt"]
-        if width > 1 and c + 1 < W and not bmask[r, c + 1] and not solid_ground[r, c + 1]:
+        if ter[r, c] != T["sand"]:                    # on the beach the walk to the door stays sand
+            ter[r, c] = T["dirt"]
+        if width > 1 and c + 1 < W and not bmask[r, c + 1] and not solid_ground[r, c + 1] and ter[r, c + 1] != T["sand"]:
             ter[r, c + 1] = T["dirt"]
         node = prev[node]
 
@@ -477,10 +478,10 @@ for image, fx, fy, w, h in buildings:
             x = x0 - 16
             while x < x1 + 16:
                 if abs(x - fx) > 52:
-                    place("fence_h", x + 32, yf, R_FENCE_H, PROP_OK + [T["dirt"]], pad=0)
+                    place("fence_picket", x + 32, yf, R_FENCE_H, PROP_OK + [T["dirt"]], pad=0)
                 x += 64
-            place("fence_v", x0 - 20, yf, R_FENCE_V, PROP_OK, pad=0)
-            place("fence_v", x1 + 20, yf, R_FENCE_V, PROP_OK, pad=0)
+            place("fence_v_picket", x0 - 20, yf, R_FENCE_V, PROP_OK, pad=0)
+            place("fence_v_picket", x1 + 20, yf, R_FENCE_V, PROP_OK, pad=0)
     elif image == "grand_inn":
         for dx in (-260, 260):                                     # outdoor tables and benches
             place("table", fx + dx, fy + 88, R_TABLE, PROP_OK + [T["dirt"], T["plaza"], T["cobble"]])

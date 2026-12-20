@@ -335,14 +335,17 @@ func _load_chunk(c: Vector2i) -> void:
 	_chunks[c] = nodes
 	var x0: int = c.x * Maps.CHUNK
 	var y0: int = c.y * Maps.CHUNK
-	for cy in range(y0, y0 + Maps.CHUNK):
-		for cx in range(x0, x0 + Maps.CHUNK):
-			var g := Maps.ground_at_cell(cx, cy)
-			if g < 0:
-				continue
-			var cell := Vector2i(cx, cy)
-			_ground_layer.set_cell(cell, 0, _texture_tile(GROUND_ORIGIN[g], cx, cy))
-			_paint_edges(cell, g)
+	if BLEND_GROUND:
+		nodes.append(_ground_chunk_sprite(x0, y0))
+	else:
+		for cy in range(y0, y0 + Maps.CHUNK):
+			for cx in range(x0, x0 + Maps.CHUNK):
+				var g := _drawn_ground(cx, cy)
+				if g < 0:
+					continue
+				var cell := Vector2i(cx, cy)
+				_ground_layer.set_cell(cell, 0, _texture_tile(GROUND_ORIGIN[g], cx, cy))
+				_paint_edges(cell, g)
 	var chunk: Dictionary = Maps.layout(Maps.OVERWORLD).chunks.get(c, {})
 	for b in chunk.get("buildings", []):
 		nodes.append(_add_sprite("res://art/buildings/%s.png" % b.image,
@@ -352,10 +355,66 @@ func _load_chunk(c: Vector2i) -> void:
 			Maps.OBJECTS.get(d.type, {}).get("flat", false)))
 
 
+## Ground is drawn one chunk at a time by ground_blend.gdshader, which blends
+## the borders between grounds into soft, slightly wavy pixel-art edges instead
+## of square cell steps. (Set BLEND_GROUND to false for the old tile edges.)
+const BLEND_GROUND := true
+const GROUND_SHADER := preload("res://ground_blend.gdshader")
+
+func _ground_chunk_sprite(x0: int, y0: int) -> Sprite2D:
+	var n := Maps.CHUNK + 2                    # one cell of border from the neighbours
+	# ground of every cell, plus one more ring so the border cells know their neighbours
+	var m := n + 2
+	var kinds := PackedInt32Array()
+	kinds.resize(m * m)
+	for y in m:
+		for x in m:
+			var g := _drawn_ground(x0 - 2 + x, y0 - 2 + y)
+			kinds[y * m + x] = g if g >= 0 else 0   # off the map: deep water
+	# red = which ground; green = 1 when all 8 neighbours are the same ground
+	# (the shader then skips the blending, which keeps phones fast)
+	var img := Image.create(n, n, false, Image.FORMAT_RG8)
+	for y in n:
+		for x in n:
+			var g := kinds[(y + 1) * m + (x + 1)]
+			var same := true
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					if kinds[(y + 1 + dy) * m + (x + 1 + dx)] != g:
+						same = false
+			img.set_pixel(x, y, Color(g / 15.0, 1.0 if same else 0.0, 0))
+	var mat := ShaderMaterial.new()
+	mat.shader = GROUND_SHADER
+	mat.set_shader_parameter("atlas", TILES_TEX)
+	mat.set_shader_parameter("chunk_cell", Vector2(x0 - 1, y0 - 1))
+	var origins := PackedVector2Array()
+	var prio := PackedFloat32Array()
+	for i in 16:
+		origins.append(Vector2(GROUND_ORIGIN[i] * 32))
+		prio.append(float(GROUND_PRIORITY[i]))
+	mat.set_shader_parameter("origins", origins)
+	mat.set_shader_parameter("priority", prio)
+	var tex := ImageTexture.create_from_image(img)
+	mat.set_shader_parameter("typemap", tex)
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.centered = false
+	spr.region_enabled = true
+	spr.region_rect = Rect2(1, 1, Maps.CHUNK, Maps.CHUNK)    # draw only this chunk's cells
+	spr.scale = Vector2(Maps.TILE, Maps.TILE)
+	spr.position = Vector2(x0, y0) * Maps.TILE
+	spr.z_index = -10
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	spr.material = mat
+	add_child(spr)
+	return spr
+
+
 ## Some decor has a few pictures; each spot always picks the same one.
 const DECOR_VARIANTS := {
 	"flowers": ["flowers", "flowers_2", "flowers_3"],
 	"rubble": ["rubble", "rubble_2"],
+	"ruin_wall": ["ruin_wall", "ruin_wall_2", "ruin_wall_3"],
 }
 
 func _decor_picture(type: String, pos: Vector2) -> String:
@@ -373,10 +432,20 @@ func _texture_tile(origin: Vector2i, cx: int, cy: int) -> Vector2i:
 
 ## Soft edges: grass, forest, sand and shallow water spill over lower ground.
 ## Up to two different edges per cell (e.g. grass on one side, forest on another).
+## The worn yard around buildings is drawn as plain grass, so it blends into the
+## grass around it with no outline (paths to the doors stay dirt).
+const YARD_GROUND := 2
+const GRASS_GROUND := 4
+
+func _drawn_ground(cx: int, cy: int) -> int:
+	var g := Maps.ground_at_cell(cx, cy)
+	return GRASS_GROUND if g == YARD_GROUND else g
+
+
 func _paint_edges(cell: Vector2i, g: int) -> void:
 	var masks := {}
 	for nb in [[Vector2i(0, -1), 1], [Vector2i(1, 0), 2], [Vector2i(0, 1), 4], [Vector2i(-1, 0), 8]]:
-		var n := Maps.ground_at_cell(cell.x + nb[0].x, cell.y + nb[0].y)
+		var n := _drawn_ground(cell.x + nb[0].x, cell.y + nb[0].y)
 		if n >= 0 and EDGE_ROWS.has(n) and GROUND_PRIORITY[n] > GROUND_PRIORITY[g]:
 			masks[n] = int(masks.get(n, 0)) | int(nb[1])
 	var kinds := masks.keys()
@@ -1092,7 +1161,7 @@ func _make_preview(skin: int, box_size: Vector2) -> Control:
 	var entry: Dictionary = Skins.LIST[skin] if Skins.valid(skin) else Skins.LIST[Skins.DEFAULT]
 	var layers: Array = []
 	if entry.has("sheet"):
-		layers.append([load(entry.sheet), Color.WHITE, Vector2i(56, 80)])
+		layers.append([load(entry.sheet), Color.WHITE, Skins.SHEET_FRAME])
 	else:
 		layers.append([PlayerScript.MAGE_ROBE_TEX, entry.mage, Vector2i(16, 24)])
 		layers.append([PlayerScript.MAGE_BASE_TEX, Color.WHITE, Vector2i(16, 24)])
@@ -1483,6 +1552,17 @@ func _on_hit_shown(target: int, amount: int, element: String) -> void:
 	var node = _players.get(target) if target > 0 else _monsters.get(target)
 	if node == null:
 		return
+	if target > 0 and element == "":
+		# a monster's claw: the nearest monster plays its attack
+		var best = null
+		var best_d := 110.0
+		for m in _monsters.values():
+			var d: float = m.position.distance_to(node.position)
+			if d < best_d and not m.dead:
+				best_d = d
+				best = m
+		if best:
+			best.play_attack()
 	var color: Color = Runes.ELEMENTS[element].color if Runes.ELEMENTS.has(element) else Color("ff5a4a")
 	_hit_texts.append({"pos": node.position, "text": str(amount), "color": color, "t": 0.0})
 
